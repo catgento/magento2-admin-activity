@@ -557,6 +557,10 @@ class TrackField extends \Magento\Framework\App\Helper\AbstractHelper
      */
     public function getAddData($model, $method)
     {
+        if ($method === self::SYSTEM_METHOD) {
+            return $this->systemConfig->getAddData($model);
+        }
+
         $skipFieldArray = $this->getFields($method);
 
         $logData = [];
@@ -583,13 +587,15 @@ class TrackField extends \Magento\Framework\App\Helper\AbstractHelper
      */
     public function getEditData($model, $method)
     {
+        if ($method === self::SYSTEM_METHOD) {
+            return $this->systemConfig->getEditData($model, []);
+        }
+
         $fieldArray = $this->getFields($method);
         $skipFieldArray = $this->getSkipEditFieldData();
 
         if (\Catgento\AdminActivity\Helper\Data::isWildCardModel($model)) {
-            if ($method==self::SYSTEM_METHOD) {
-                return $this->systemConfig->getEditData($model, $fieldArray);
-            } elseif ($method==self::THEME_METHOD) {
+            if ($method==self::THEME_METHOD) {
                 return $this->themeConfig->getEditData($model, $fieldArray);
             }
         }
@@ -625,6 +631,10 @@ class TrackField extends \Magento\Framework\App\Helper\AbstractHelper
      */
     public function getDeleteData($model, $method)
     {
+        if ($method === self::SYSTEM_METHOD) {
+            return $this->systemConfig->getDeleteData($model);
+        }
+
         $fieldArray = $this->getFields($method);
 
         $logData = [];

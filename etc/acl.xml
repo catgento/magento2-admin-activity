@@ -24,6 +24,7 @@
                 <resource id="Magento_Backend::system">
                     <resource id="Catgento_AdminActivity::activity_head" title="Admin Activity" sortOrder="100" >
                         <resource id="Catgento_AdminActivity::activity" title="View" sortOrder="10" />
+                        <resource id="Catgento_AdminActivity::revert" title="Revert Activity" sortOrder="15" />
                         <resource id="Catgento_AdminActivity::login_activity" title="Login Activity" sortOrder="20" />
                         <resource id="Catgento_AdminActivity::configuration" title="Settings" sortOrder="40" />
                     </resource>

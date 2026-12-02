@@ -10,6 +10,7 @@
  */
 namespace Catgento\AdminActivity\Ui\Component\Listing\Column;
 
+use Magento\Framework\AuthorizationInterface;
 use Magento\Framework\UrlInterface;
 use Magento\Framework\View\Element\UiComponent\ContextInterface;
 use Magento\Framework\View\Element\UiComponentFactory;
@@ -31,12 +32,16 @@ class ViewAction extends Column
      */
     public $layout;
 
+    /** @var AuthorizationInterface */
+    private $authorization;
+
     /**
      * ViewAction constructor.
      * @param ContextInterface $context
      * @param UiComponentFactory $uiComponentFactory
      * @param UrlInterface $urlBuilder
      * @param \Magento\Framework\View\LayoutInterface $layout
+     * @param AuthorizationInterface $authorization
      * @param array $components
      * @param array $data
      */
@@ -45,9 +50,11 @@ class ViewAction extends Column
         UiComponentFactory $uiComponentFactory,
         UrlInterface $urlBuilder,
         \Magento\Framework\View\LayoutInterface $layout,
+        AuthorizationInterface $authorization,
         array $components = [],
         array $data = []
     ) {
+        $this->authorization = $authorization;
         $this->urlBuilder = $urlBuilder;
         $this->layout = $layout;
         parent::__construct($context, $uiComponentFactory, $components, $data);
@@ -71,6 +78,7 @@ class ViewAction extends Column
      */
     public function prepareDataSource(array $dataSource)
     {
+        $canRevert = $this->authorization->isAllowed('Catgento_AdminActivity::revert');
         if (isset($dataSource['data']['items'])) {
             foreach ($dataSource['data']['items'] as & $item) {
                 if (isset($item['entity_id'])) {
@@ -85,7 +93,7 @@ class ViewAction extends Column
                                 'class' => 'action-activity-log-view',
                                 'onclick' => 'adminActivityLogView.open(\''
                                     . $this->getViewUrl() . '\', \'' . $item['entity_id']
-                                    . '\', \'' . $item['is_revertable'] . '\')',
+                                    . '\', \'' . (int)($canRevert && (int)$item['is_revertable'] === 1) . '\')',
                             ]
                         ]
                     )->toHtml();

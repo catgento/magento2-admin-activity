@@ -253,10 +253,10 @@ class Processor
      */
     public function validate($model)
     {
-        if (\Catgento\AdminActivity\Helper\Data::isWildCardModel($model)) {
-            if (!empty($this->activityLogs)) {
-                return false;
-            }
+        if (!empty($this->activityLogs) && \Catgento\AdminActivity\Helper\Data::isWildCardModel($model)
+            && ($this->eventConfig['module'] ?? null) !== 'system_configuration'
+        ) {
+            return false;
         }
 
         if ($this->eventConfig) {
@@ -290,6 +290,9 @@ class Processor
     public function getEditUrl($model)
     {
         $id = $model->getId();
+        if ($this->eventConfig['module'] === 'system_configuration') {
+            $id = Activity\SystemConfig::getPath($model);
+        }
         if ($this->eventConfig['module']==self::SALES_ORDER && (!empty($model->getOrderId())
                 || !empty($model->getParentId()))) {
             $id = ($model->getOrderId()) ? $model->getOrderId() : $model->getParentId();
@@ -465,6 +468,9 @@ class Processor
         $activity = $this->_initLog();
 
         $activity->setStoreId($this->getStoreId($model));
+        if ($this->eventConfig['module'] === 'system_configuration') {
+            $activity->setScope($model->getScope());
+        }
         $activity->setItemName($model->getData($this->config
             ->getActivityModuleItemField($this->eventConfig['module'])));
         $activity->setItemUrl($this->getEditUrl($model));
@@ -553,7 +559,7 @@ class Processor
 
         try {
             $activityModel = $this->activityFactory->create()->load($activityId);
-            if ($activityModel->getIsRevertable() === '0') {
+            if ((int)$activityModel->getIsRevertable() !== 1) {
                 $result['message'] = __('Activity data has already been reverted');
             } else {
                 if ($activityModel->getId() && $this->activityRepository->revertActivity($activityModel)) {
@@ -566,8 +572,9 @@ class Processor
                     $this->messageManager->addSuccessMessage(__('Activity data has been reverted successfully'));
                 }
             }
-        } catch (\Exception $e) {
+        } catch (\Magento\Framework\Exception\AuthorizationException $e) {
             $result['message'] = $e->getMessage();
+        } catch (\Exception $e) {
             $this->status->markFail($activityId);
         }
 

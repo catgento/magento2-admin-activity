@@ -19,9 +19,9 @@ $adminDetails = $block->getAdminDetails();
                     <td width="10%" style="font-size: 16px;font-weight: 600;">Admin</td>
                     <td width="1%" style="font-size: 16px;font-weight: 600;">:</td>
                     <td><?php if (!empty($adminDetails['username'])) {
-                            echo $adminDetails['username'];
+                            echo $block->escapeHtml($adminDetails['username']);
                             if (!empty($adminDetails['name'])) {
-                                echo " (" . ucwords(strtolower($adminDetails['name'])) . ") ";
+                                echo $block->escapeHtml(" (" . ucwords(strtolower($adminDetails['name'])) . ") ");
                             }
                         }
                         ?></td>
@@ -29,22 +29,22 @@ $adminDetails = $block->getAdminDetails();
                 <tr style="height: 35px;text-indent: 10px;">
                     <td style="font-size: 16px;font-weight: 600;">Module</td>
                     <td width="1%" style="font-size: 16px;font-weight: 600;">:</td>
-                    <td><?php echo $adminDetails['module']; ?></td>
+                    <td><?php echo $block->escapeHtml($adminDetails['module']); ?></td>
                 </tr>
                 <tr style="height: 35px;text-indent: 10px;">
                     <td style="font-size: 16px;font-weight: 600;">Action</td>
                     <td width="1%" style="font-size: 16px;font-weight: 600;">:</td>
-                    <td><?php echo $adminDetails['fullaction']; ?> </td>
+                    <td><?php echo $block->escapeHtml($adminDetails['fullaction']); ?> </td>
                 </tr>
                 <tr style="height: 35px;text-indent: 10px;">
                     <td style="font-size: 16px;font-weight: 600;">User Agent</td>
                     <td width="1%" style="font-size: 16px;font-weight: 600;">:</td>
-                    <td style="text-indent: 0px;padding-left: 10px;"><?php echo $adminDetails['browser']; ?></td>
+                    <td style="text-indent: 0px;padding-left: 10px;"><?php echo $block->escapeHtml($adminDetails['browser'], ['strong', 'br']); ?></td>
                 </tr>
                 <tr style="height: 35px;text-indent: 10px;">
                     <td style="font-size: 16px;font-weight: 600;">Date</td>
                     <td width="1%" style="font-size: 16px;font-weight: 600;">:</td>
-                    <td><?php echo $adminDetails['date']; ?></td>
+                    <td><?php echo $block->escapeHtml($adminDetails['date']); ?></td>
                 </tr>
             </table>
         </td>
@@ -66,7 +66,7 @@ $adminDetails = $block->getAdminDetails();
                         <tr style="height:45px; text-indent:10px;">
                             <td>
                                 <?php $name = str_replace('_', ' ', $item["field_name"]);
-                                echo ucfirst($name); ?>
+                                echo $block->escapeHtml(ucfirst($name)); ?>
                             </td>
                             <td>
                                 <span class="value-container" id="value-container-old"

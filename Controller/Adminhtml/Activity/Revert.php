@@ -19,6 +19,8 @@ use Magento\Backend\App\Action;
  */
 class Revert extends Action
 {
+    const ADMIN_RESOURCE = 'Catgento_AdminActivity::revert';
+
     /**
      * @var \Magento\Framework\Controller\Result\JsonFactory
      */
@@ -51,6 +53,10 @@ class Revert extends Action
      */
     public function execute()
     {
+        if (!$this->getRequest()->isPost()) {
+            return $this->resultJsonFactory->create()->setHttpResponseCode(405)
+                ->setHeader('Allow', 'POST')->setData(['error' => true, 'message' => __('Please use POST.')]);
+        }
         $activityId = $this->getRequest()->getParam('id');
         $result = $this->processor->revertActivity($activityId);
         return $this->resultJsonFactory->create()->setData($result);

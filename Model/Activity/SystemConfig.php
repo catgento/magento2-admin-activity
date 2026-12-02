@@ -2,174 +2,126 @@
 /**
  * Catgento
  *
- * Do not edit or add to this file if you wish to upgrade to newer versions in the future.
- * If you wish to customize this module for your needs.
- *
  * @category   Catgento
  * @package    Catgento_AdminActivity
  */
 namespace Catgento\AdminActivity\Model\Activity;
 
-/**
- * Class SystemConfig
- * @package Catgento\AdminActivity\Model\Activity
- */
-class SystemConfig implements \Catgento\AdminActivity\Api\Activity\ModelInterface
+use Catgento\AdminActivity\Api\Activity\ModelInterface;
+use Catgento\AdminActivity\Model\Config\LoggableField;
+use Magento\Config\Model\Config\Backend\Encrypted;
+use Magento\Config\Model\Config\Backend\Serialized;
+use Magento\Framework\App\Config\ScopeConfigInterface;
+use Magento\Framework\App\Config\Storage\WriterInterface;
+use Magento\Framework\App\Config\ValueFactory;
+use Magento\Framework\DataObject;
+
+class SystemConfig implements ModelInterface
 {
-    /**
-     * @var \Magento\Framework\DataObject
-     */
+    const LOG_ACTIONS = ['Adminhtml/System/Config/Save', 'Adminhtml/System/Currencysymbol/Save'];
+
     public $dataObject;
-
-    /**
-     * @var \Magento\Framework\App\Config\ValueFactory
-     */
     public $valueFactory;
-
-    /**
-     * @var \Magento\Framework\App\Config\Storage\WriterInterface
-     */
     public $configWriter;
+    private $loggableField;
 
-    /**
-     * SystemConfig constructor.
-     * @param \Magento\Framework\DataObject $dataObject
-     * @param \Magento\Framework\App\Config\ValueFactory $valueFactory
-     * @param \Magento\Framework\App\Config\Storage\WriterInterface $configWriter
-     */
     public function __construct(
-        \Magento\Framework\DataObject $dataObject,
-        \Magento\Framework\App\Config\ValueFactory $valueFactory,
-        \Magento\Framework\App\Config\Storage\WriterInterface $configWriter
+        DataObject $dataObject,
+        ValueFactory $valueFactory,
+        WriterInterface $configWriter,
+        LoggableField $loggableField
     ) {
         $this->dataObject = $dataObject;
         $this->valueFactory = $valueFactory;
         $this->configWriter = $configWriter;
+        $this->loggableField = $loggableField;
     }
 
-    /**
-     * Get config path
-     * @param $model
-     * @return string
-     */
-    public function getPath($model)
+    public static function isConfigAction($action)
     {
-        if ($model->getData('path')) {
-            return current(
-                explode(
-                    '/',
-                    $model->getData('path')
-                )
-            );
-        }
-
-        return '';
+        return in_array($action, self::LOG_ACTIONS, true);
     }
 
-    /**
-     * Get old activity data of system config module
-     * @param $model
-     * @return mixed
-     */
+    public static function getPath($model)
+    {
+        $field = $model->getData('field_config');
+        return explode('/', $field['path'] ?? (string)$model->getData('path'))[0];
+    }
+
+    /** Capture the existing value for this exact path and scope before it is saved. */
     public function getOldData($model)
     {
-        $path = $this->getPath($model);
-        $systemData = $this->valueFactory->create()->getCollection()->addFieldToFilter('path', ['like'=> $path.'/%']);
         $data = [];
-        foreach ($systemData->getData() as $config) {
-            $splittedPath = explode('/', $config['path']);
-            if (count($splittedPath) === 2) {
-                [$group, $field] = explode('/', $config['path']);
-            } else {
-                [$path, $group, $field] = explode('/', $config['path']);
+        if ($this->canLogModel($model)) {
+            $rows = $this->valueFactory->create()->getCollection()
+                ->addFieldToFilter('config_id', $model->getId())
+                ->addFieldToFilter('path', $model->getPath())
+                ->getData();
+            if ($rows) {
+                $data['value'] = $rows[0]['value'];
             }
-
-            $data[$group]['fields'][$field]['value'] = $config['value'];
         }
-
         return $this->dataObject->setData($data);
     }
 
-    /**
-     * Get edit activity data of system config module
-     * @param $model
-     * @return mixed
-     */
+    public function getAddData($model)
+    {
+        return $this->canLogModel($model) ? $this->change($model, '', $model->getValue()) : [];
+    }
+
     public function getEditData($model, $fieldArray)
     {
-        $logData = [];
+        if (!$this->canLogModel($model) || !array_key_exists('value', (array)$model->getOrigData())) {
+            return [];
+        }
+        return $this->change($model, $model->getOrigData('value'), $model->getValue());
+    }
 
-        $path = $this->getPath($model);
-        $result = $this->collectAdditionalData($model->getOrigData(), $model->getGroups());
+    public function getDeleteData($model)
+    {
+        return $this->canLogModel($model) ? $this->change($model, $model->getOldValue(), '') : [];
+    }
 
+    private function canLogModel($model)
+    {
+        $field = $model->getData('field');
+        return !$model instanceof Encrypted
+            && !$model instanceof Serialized
+            && ($field === null || !is_array($model->getFieldsetDataValue($field)))
+            && $this->loggableField->isAllowed((string)$model->getPath());
+    }
+
+    private function change($model, $oldValue, $newValue)
+    {
+        if ((!is_scalar($oldValue) && $oldValue !== null) || (!is_scalar($newValue) && $newValue !== null)
+            || (string)$oldValue === (string)$newValue
+        ) {
+            return [];
+        }
         $model->setConfig('System Configuration');
-        $model->setId($path);
-
-        if (!empty($result) && is_array($result)) {
-            foreach ($result as $group => $fields) {
-                if (!empty($fields['fields'])) {
-                    foreach ($fields['fields'] as $field => $value) {
-                        if (empty($value)) {
-                            continue;
-                        }
-                        $fieldPath = implode('/', [
-                            $path, $group, $field
-                        ]);
-
-                        $logData[$fieldPath] = [
-                            'old_value' => $value['old_value'],
-                            'new_value' => $value['new_value']
-                        ];
-                    }
-                }
-            }
-        }
-
-        return $logData;
+        return [$model->getPath() => ['old_value' => (string)$oldValue, 'new_value' => (string)$newValue]];
     }
 
-    /**
-     * Get revert activity data of system config module
-     * @param $logData
-     * @param $scopeId
-     * @return bool
-     */
-    public function revertData($logData, $scopeId)
+    public function revertData($logData, $scopeId, $scope = ScopeConfigInterface::SCOPE_TYPE_DEFAULT)
     {
-        if (!empty($logData)) {
-            foreach ($logData as $log) {
-                $this->configWriter->save(
-                    $log->getFieldName(),
-                    $log->getOldValue(),
-                    \Magento\Framework\App\Config\ScopeConfigInterface::SCOPE_TYPE_DEFAULT,
-                    $scopeId
-                );
-            }
+        // Older versions used the singular scope name or recorded "default" for scoped values.
+        if ($scope === 'website') {
+            $scope = 'websites';
         }
-        return true;
-    }
+        if (!in_array($scope, ['default', 'websites', 'stores'], true)
+            || ($scope === 'default') !== ((int)$scopeId === 0)
+        ) {
+            return false;
+        }
 
-    /**
-     * Set additional data
-     * @param $oldData
-     * @param $newData
-     * @return array
-     */
-    public function collectAdditionalData($oldData, $newData)
-    {
-        $result = [];
-        if (!empty($oldData) && is_array($oldData)) {
-            foreach ($oldData as $key => $value) {
-                if (isset($newData[$key])) {
-                    if (is_array($value)) {
-                        $result[$key] = $this->collectAdditionalData($value, $newData[$key]);
-                    } elseif (!is_array($newData[$key]) && (string)$value != (string)$newData[$key]) {
-                        $result['new_value'] = (string)$newData[$key];
-                        $result['old_value'] = $value;
-                    }
-                }
+        $changed = false;
+        foreach ($logData as $log) {
+            $path = $log->getFieldName();
+            if ($this->loggableField->isAllowed($path)) {
+                $this->configWriter->save($path, $log->getOldValue(), $scope, $scopeId);
+                $changed = true;
             }
         }
-        return $result;
+        return $changed;
     }
 }

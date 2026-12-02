@@ -69,6 +69,9 @@ class ActivityRepository implements \Catgento\AdminActivity\Api\ActivityReposito
      */
     public $objectManager;
 
+    /** @var Activity\RevertAuthorization */
+    private $revertAuthorization;
+
     /**
      * ActivityRepository constructor.
      * @param ActivityFactory $activityFactory
@@ -79,6 +82,7 @@ class ActivityRepository implements \Catgento\AdminActivity\Api\ActivityReposito
      * @param SystemConfig $systemConfig
      * @param Activity\ThemeConfig $themeConfig
      * @param \Magento\Framework\ObjectManagerInterface $objectManager
+     * @param Activity\RevertAuthorization $revertAuthorization
      */
     public function __construct(
         \Catgento\AdminActivity\Model\ActivityFactory $activityFactory,
@@ -88,7 +92,8 @@ class ActivityRepository implements \Catgento\AdminActivity\Api\ActivityReposito
         \Catgento\AdminActivity\Model\ResourceModel\ActivityLog\CollectionFactory $LogCollectionFactory,
         \Catgento\AdminActivity\Model\Activity\SystemConfig $systemConfig,
         \Catgento\AdminActivity\Model\Activity\ThemeConfig $themeConfig,
-        \Magento\Framework\ObjectManagerInterface $objectManager
+        \Magento\Framework\ObjectManagerInterface $objectManager,
+        Activity\RevertAuthorization $revertAuthorization
     ) {
         $this->activityFactory = $activityFactory;
         $this->collectionFactory = $collectionFactory;
@@ -98,6 +103,7 @@ class ActivityRepository implements \Catgento\AdminActivity\Api\ActivityReposito
         $this->systemConfig = $systemConfig;
         $this->themeConfig = $themeConfig;
         $this->objectManager = $objectManager;
+        $this->revertAuthorization = $revertAuthorization;
     }
 
     /**
@@ -198,12 +204,24 @@ class ActivityRepository implements \Catgento\AdminActivity\Api\ActivityReposito
     {
         $logData = $this->getActivityLog($activity->getId());
         $detailModel = $this->getActivityDetail($activity->getId());
+        if (!$this->revertAuthorization->isAllowed($activity, $detailModel->getModelClass(), $logData)) {
+            throw new \Magento\Framework\Exception\AuthorizationException(
+                __('You do not have permission to revert this activity.')
+            );
+        }
 
-        if (\Catgento\AdminActivity\Helper\Data::isWildCardModel($detailModel->getModelClass())) {
-            if ($activity->getModule()==self::THEME_MODULE) {
-                return $this->themeConfig->revertData($logData, $activity->getStoreId(), $activity->getScope());
+        $isConfigAction = SystemConfig::isConfigAction($activity->getFullaction());
+        $isConfigModel = \Catgento\AdminActivity\Helper\Data::isWildCardModel((string)$detailModel->getModelClass());
+        if ($isConfigModel && !$isConfigAction && $activity->getModule() === self::THEME_MODULE) {
+            return $this->themeConfig->revertData($logData, $activity->getStoreId(), $activity->getScope());
+        }
+        if ($isConfigAction || $isConfigModel) {
+            // Legacy section-wide diffs replaced the config_id with a section name and merged values across scopes.
+            $itemId = (string)$detailModel->getItemId();
+            if (!ctype_digit($itemId) || (int)$itemId < 1) {
+                return false;
             }
-            return $this->systemConfig->revertData($logData, $activity->getStoreId());
+            return $this->systemConfig->revertData($logData, $activity->getStoreId(), $activity->getScope());
         }
 
         $model = $this->objectManager->get($detailModel->getModelClass())
@@ -237,7 +255,7 @@ class ActivityRepository implements \Catgento\AdminActivity\Api\ActivityReposito
      */
     public function getOldData($model)
     {
-        if (\Catgento\AdminActivity\Helper\Data::isWildCardModel($model)) {
+        if ($model instanceof \Magento\Framework\App\Config\ValueInterface) {
             return $this->systemConfig->getOldData($model);
         }
         $data = $this->objectManager->get(get_class($model))->load($model->getId());
