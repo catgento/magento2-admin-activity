@@ -74,9 +74,6 @@ class SaveAfter implements ObserverInterface
         }
         $object = $observer->getEvent()->getObject();
         if ($object->getCheckIfIsNew()) {
-            if ($this->processor->initAction==self::SYSTEM_CONFIG) {
-                $this->processor->modelEditAfter($object);
-            }
             $this->processor->modelAddAfter($object);
         } else {
             if ($this->processor->validate($object)) {

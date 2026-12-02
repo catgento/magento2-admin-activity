@@ -12,6 +12,33 @@
 -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
 
+    <!-- The upgrade runs in CLI and needs the same system.xml declarations as the admin area. -->
+    <virtualType name="CatgentoActivityAdminScope" type="Magento\Framework\Config\Scope">
+        <arguments>
+            <argument name="defaultScope" xsi:type="string">adminhtml</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="CatgentoActivityConfigStructureData" type="Magento\Config\Model\Config\Structure\Data">
+        <arguments>
+            <argument name="configScope" xsi:type="object">CatgentoActivityAdminScope</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="CatgentoActivityConfigStructure" type="Magento\Config\Model\Config\Structure">
+        <arguments>
+            <argument name="structureData" xsi:type="object">CatgentoActivityConfigStructureData</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="CatgentoActivityConfigStructureProxy" type="Magento\Config\Model\Config\Structure\Proxy">
+        <arguments>
+            <argument name="instanceName" xsi:type="string">CatgentoActivityConfigStructure</argument>
+        </arguments>
+    </virtualType>
+    <type name="Catgento\AdminActivity\Model\Config\LoggableField">
+        <arguments>
+            <argument name="structure" xsi:type="object">CatgentoActivityConfigStructureProxy</argument>
+        </arguments>
+    </type>
+
     <!-- Create our type ActivityRepositoryInterface-->
     <preference for="Catgento\AdminActivity\Api\ActivityRepositoryInterface" type="Catgento\AdminActivity\Model\ActivityRepository" />
     <preference for="Catgento\AdminActivity\Api\LoginRepositoryInterface" type="Catgento\AdminActivity\Model\LoginRepository" />

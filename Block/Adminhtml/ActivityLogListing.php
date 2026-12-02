@@ -14,6 +14,8 @@ namespace Catgento\AdminActivity\Block\Adminhtml;
 use Magento\Backend\Block\Template;
 use Catgento\AdminActivity\Api\ActivityRepositoryInterface;
 use Catgento\AdminActivity\Helper\Browser;
+use Catgento\AdminActivity\Model\Activity\SystemConfig;
+use Catgento\AdminActivity\Model\Config\LoggableField;
 
 /**
  * Class ActivityLogListing
@@ -31,6 +33,8 @@ class ActivityLogListing extends Template
      */
     public $browser;
 
+    private $loggableField;
+
     /**
      * Path to template file in theme.
      * @var string
@@ -42,15 +46,18 @@ class ActivityLogListing extends Template
      * @param Template\Context $context
      * @param ActivityRepositoryInterface $activityRepository
      * @param Browser $browser
+     * @param LoggableField $loggableField
      */
     public function __construct(
         \Magento\Backend\Block\Template\Context $context,
         ActivityRepositoryInterface $activityRepository,
-        Browser $browser
+        Browser $browser,
+        LoggableField $loggableField
     )
     {
         $this->activityRepository = $activityRepository;
         $this->browser = $browser;
+        $this->loggableField = $loggableField;
         parent::__construct($context);
     }
 
@@ -61,8 +68,17 @@ class ActivityLogListing extends Template
     public function getLogListing()
     {
         $id = $this->getRequest()->getParam('id');
-        $data = $this->activityRepository->getActivityLog($id);
-        return $data->getData();
+        $rows = $this->activityRepository->getActivityLog($id)->getData();
+        if (!$rows) {
+            return [];
+        }
+        $activity = $this->activityRepository->getActivityById($id);
+        if (SystemConfig::isConfigAction($activity->getFullaction()) || $activity->getModule() === 'System Configuration') {
+            $rows = array_filter($rows, function ($row) {
+                return $this->loggableField->isAllowed($row['field_name']);
+            });
+        }
+        return $rows;
     }
 
     /**

@@ -19,6 +19,8 @@ use Magento\Backend\App\Action;
  */
 class Log extends Action
 {
+    const ADMIN_RESOURCE = 'Catgento_AdminActivity::activity';
+
     /**
      * @var \Magento\Framework\Controller\Result\RawFactory
      */
